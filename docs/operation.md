@@ -260,3 +260,26 @@ If locked: write `state: locked`, do nothing, exit. Resume automatically on unlo
 **Does not:** adapt to a macOS major version that changes AppleScript, or to an Immich release that changes its schema.
 
 Long-term reliability here means *"when it breaks, it says so, and the fix is small"* — not *"it never breaks"*.
+---
+
+## The supervisor needs a supervisor
+
+On 2026-12-05 the menu-bar app and its guard process both disappeared — no crash report, no reboot
+in the log, no entry in the app's own log. The migration simply stopped for three days.
+
+A supervisor that can vanish silently is not a supervisor. The app holds the TCC identity, so it
+cannot be replaced by a plain launchd job (which would lose the external-volume grant). What works
+is a **launchd agent that re-opens the app**:
+
+```xml
+<key>Label</key><string>com.mason.immichsync-revive</string>
+<key>StartInterval</key><integer>300</integer>
+```
+
+```bash
+pgrep -f "$APP/Contents/MacOS/ImmichSync" >/dev/null && exit 0
+open -a "$APP"
+```
+
+Now the chain is: launchd → app → guard → watchdog. Every layer has something above it that notices
+when it stops.
